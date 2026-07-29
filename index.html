@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My Links</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: linear-gradient(160deg, #6a11cb 0%, #2575fc 100%);
+    font-family: 'Segoe UI', Arial, sans-serif;
+    display: flex;
+    justify-content: center;
+    padding: 40px 16px;
+  }
+  .card {
+    width: 100%;
+    max-width: 420px;
+    text-align: center;
+    color: #fff;
+  }
+  .avatar {
+    width: 96px;
+    height: 96px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 3px solid rgba(255,255,255,0.6);
+    margin-bottom: 12px;
+    background: #fff2;
+  }
+  h1 { margin: 8px 0 4px; font-size: 22px; }
+  p.bio { opacity: 0.9; font-size: 14px; margin-bottom: 28px; }
+  .link-btn {
+    display: block;
+    width: 100%;
+    padding: 14px;
+    margin-bottom: 14px;
+    background: rgba(255,255,255,0.15);
+    border: 1px solid rgba(255,255,255,0.4);
+    backdrop-filter: blur(6px);
+    color: #fff;
+    text-decoration: none;
+    border-radius: 12px;
+    font-weight: 600;
+    font-size: 15px;
+    transition: transform .15s, background .15s;
+  }
+  .link-btn:active { transform: scale(0.97); background: rgba(255,255,255,0.3); }
+  .empty { opacity: 0.7; font-size: 14px; margin-top: 20px; }
+  .footer { margin-top: 30px; font-size: 11px; opacity: 0.6; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <img class="avatar" id="avatar" src="https://via.placeholder.com/150" alt="avatar">
+    <h1 id="name">Nama Kamu</h1>
+    <p class="bio" id="bio">Bio singkat kamu di sini</p>
+    <div id="links"></div>
+    <div class="footer">dibuat dengan ❤️</div>
+  </div>
+
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script>
+  // ambil profil
+  db.collection('profile').doc('main').get().then(doc => {
+    if (doc.exists) {
+      const d = doc.data();
+      document.getElementById('name').textContent = d.name || 'Nama Kamu';
+      document.getElementById('bio').textContent = d.bio || '';
+      if (d.avatarUrl) document.getElementById('avatar').src = d.avatarUrl;
+    }
+  });
+
+  // ambil link, realtime biar auto update kalau admin ubah
+  db.collection('links')
+    .where('active', '==', true)
+    .orderBy('order', 'asc')
+    .onSnapshot(snap => {
+      const wrap = document.getElementById('links');
+      wrap.innerHTML = '';
+      if (snap.empty) {
+        wrap.innerHTML = '<div class="empty">Belum ada link</div>';
+        return;
+      }
+      snap.forEach(doc => {
+        const d = doc.data();
+        const a = document.createElement('a');
+        a.className = 'link-btn';
+        a.href = d.url;
+        a.target = '_blank';
+        a.rel = 'noopener';
+        a.textContent = d.title;
+        wrap.appendChild(a);
+      });
+    });
+</script>
+</body>
+</html>

@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin - Kelola Link</title>
+<style>
+  * { box-sizing: border-box; font-family: 'Segoe UI', Arial, sans-serif; }
+  body { margin: 0; background: #f2f4f8; padding: 20px 14px; }
+  .box { max-width: 480px; margin: 0 auto; }
+  h2 { color: #222; }
+  input, textarea {
+    width: 100%; padding: 10px; margin-bottom: 10px;
+    border: 1px solid #ccc; border-radius: 8px; font-size: 14px;
+  }
+  button {
+    padding: 10px 16px; border: none; border-radius: 8px;
+    background: #2575fc; color: #fff; font-weight: 600; cursor: pointer;
+  }
+  button.secondary { background: #999; }
+  button.danger { background: #e53935; }
+  .card {
+    background: #fff; padding: 16px; border-radius: 12px;
+    margin-bottom: 16px; box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+  }
+  .link-item {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 10px; border-bottom: 1px solid #eee; font-size: 14px;
+  }
+  .link-item .actions button { margin-left: 6px; padding: 6px 10px; font-size: 12px; }
+  #loginBox { max-width: 320px; margin: 80px auto; }
+  .hidden { display: none; }
+  small { color: #666; }
+</style>
+</head>
+<body>
+
+<div id="loginBox" class="card hidden">
+  <h2>Login Admin</h2>
+  <input id="email" type="email" placeholder="Email">
+  <input id="password" type="password" placeholder="Password">
+  <button onclick="login()">Login</button>
+  <p id="loginError" style="color:red;font-size:13px;"></p>
+</div>
+
+<div id="dashboard" class="box hidden">
+  <h2>Kelola Profil</h2>
+  <div class="card">
+    <input id="pName" placeholder="Nama">
+    <textarea id="pBio" placeholder="Bio singkat" rows="2"></textarea>
+    <input id="pAvatar" placeholder="URL foto profil">
+    <button onclick="saveProfile()">Simpan Profil</button>
+  </div>
+
+  <h2>Tambah Link</h2>
+  <div class="card">
+    <input id="newTitle" placeholder="Judul link, misal: Instagram">
+    <input id="newUrl" placeholder="https://...">
+    <button onclick="addLink()">Tambah</button>
+  </div>
+
+  <h2>Daftar Link</h2>
+  <div class="card" id="linkList"><small>Memuat...</small></div>
+
+  <button class="secondary" onclick="logout()">Logout</button>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script>
+  auth.onAuthStateChanged(user => {
+    document.getElementById('loginBox').classList.toggle('hidden', !!user);
+    document.getElementById('dashboard').classList.toggle('hidden', !user);
+    if (user) { loadProfile(); loadLinks(); }
+  });
+
+  function login() {
+    const email = document.getElementById('email').value;
+    const pass = document.getElementById('password').value;
+    auth.signInWithEmailAndPassword(email, pass)
+      .catch(err => document.getElementById('loginError').textContent = err.message);
+  }
+  function logout() { auth.signOut(); }
+
+  function loadProfile() {
+    db.collection('profile').doc('main').get().then(doc => {
+      if (doc.exists) {
+        const d = doc.data();
+        document.getElementById('pName').value = d.name || '';
+        document.getElementById('pBio').value = d.bio || '';
+        document.getElementById('pAvatar').value = d.avatarUrl || '';
+      }
+    });
+  }
+  function saveProfile() {
+    db.collection('profile').doc('main').set({
+      name: document.getElementById('pName').value,
+      bio: document.getElementById('pBio').value,
+      avatarUrl: document.getElementById('pAvatar').value
+    }).then(() => alert('Profil tersimpan'));
+  }
+
+  function addLink() {
+    const title = document.getElementById('newTitle').value.trim();
+    const url = document.getElementById('newUrl').value.trim();
+    if (!title || !url) return alert('Isi judul & url dulu');
+    db.collection('links').add({
+      title, url, active: true, order: Date.now()
+    }).then(() => {
+      document.getElementById('newTitle').value = '';
+      document.getElementById('newUrl').value = '';
+    });
+  }
+
+  function loadLinks() {
+    db.collection('links').orderBy('order', 'asc').onSnapshot(snap => {
+      const wrap = document.getElementById('linkList');
+      wrap.innerHTML = '';
+      if (snap.empty) { wrap.innerHTML = '<small>Belum ada link</small>'; return; }
+      snap.forEach(doc => {
+        const d = doc.data();
+        const row = document.createElement('div');
+        row.className = 'link-item';
+        row.innerHTML = `
+          <span>${d.active ? '🟢' : '⚪'} ${d.title}</span>
+          <span class="actions">
+            <button onclick="toggleActive('${doc.id}', ${!d.active})">${d.active ? 'Off' : 'On'}</button>
+            <button onclick="editLink('${doc.id}', '${d.title.replace(/'/g,"\\'")}', '${d.url.replace(/'/g,"\\'")}')">Edit</button>
+            <button class="danger" onclick="deleteLink('${doc.id}')">Hapus</button>
+          </span>`;
+        wrap.appendChild(row);
+      });
+    });
+  }
+
+  function toggleActive(id, val) {
+    db.collection('links').doc(id).update({ active: val });
+  }
+  function deleteLink(id) {
+    if (confirm('Hapus link ini?')) db.collection('links').doc(id).delete();
+  }
+  function editLink(id, oldTitle, oldUrl) {
+    const title = prompt('Judul baru:', oldTitle);
+    if (title === null) return;
+    const url = prompt('URL baru:', oldUrl);
+    if (url === null) return;
+    db.collection('links').doc(id).update({ title, url });
+  }
+</script>
+</body>
+</html>
